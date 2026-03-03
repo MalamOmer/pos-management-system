@@ -1,0 +1,222 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  CASHIER
+}
+
+enum OrderStatus {
+  PENDING
+  COMPLETED
+  REFUNDED
+  VOIDED
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  MOBILE
+  SPLIT
+}
+
+enum StockMovementType {
+  IN
+  OUT
+  ADJUSTMENT
+}
+
+model User {
+  id        String     @id @default(cuid())
+  name      String
+  email     String     @unique
+  password  String
+  role      Role       @default(CASHIER)
+  phone     String?
+  avatar    String?
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  employee  Employee?
+  orders    Order[]
+  expenses  Expense[]
+}
+
+model Employee {
+  id         String   @id @default(cuid())
+  userId     String   @unique
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  employeeId String   @unique
+  position   String
+  shift      String?
+  salary     Float?
+  hireDate   DateTime
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model Category {
+  id            String   @id @default(cuid())
+  name          String   @unique
+  description   String?
+  color         String   @default("#f97316")
+  icon          String   @default("ShoppingCart")
+  productsCount Int      @default(0)
+
+  products Product[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  name        String
+  sku         String   @unique
+  description String?
+  price       Float
+  costPrice   Float
+  category    Category @relation(fields: [categoryId], references: [id])
+  categoryId  String
+  image       String?
+  barcode     String?  @unique
+  stock       Int      @default(0)
+  minStock    Int      @default(10)
+  maxStock    Int      @default(100)
+  unit        String   @default("piece")
+  taxRate     Float    @default(0)
+  isActive    Boolean  @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orderItems     OrderItem[]
+  stockMovements StockMovement[]
+}
+
+model Customer {
+  id           String   @id @default(cuid())
+  name         String
+  email        String?  @unique
+  phone        String?
+  address      String?
+  loyaltyPoints Int     @default(0)
+  totalSpent   Float    @default(0)
+  lastPurchase DateTime?
+  notes        String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orders Order[]
+}
+
+model Order {
+  id             String   @id @default(cuid())
+  orderNumber    String   @unique
+  customer       Customer? @relation(fields: [customerId], references: [id])
+  customerId     String?
+  cashier        User     @relation(fields: [cashierId], references: [id])
+  cashierId      String
+  
+  subtotal       Float
+  taxAmount      Float
+  discountAmount Float    @default(0)
+  total          Float
+
+  paymentMethod  PaymentMethod
+  paymentStatus  String   @default("paid")
+  cashReceived   Float?
+  changeAmount   Float?
+
+  status         OrderStatus @default(COMPLETED)
+  notes          String?
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  items          OrderItem[]
+}
+
+model OrderItem {
+  id          String   @id @default(cuid())
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderId     String
+  product     Product  @relation(fields: [productId], references: [id])
+  productId   String
+  
+  productName String
+  quantity    Int
+  unitPrice   Float
+  costPrice   Float
+  taxRate     Float
+  subtotal    Float
+
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Supplier {
+  id            String   @id @default(cuid())
+  name          String
+  email         String?
+  phone         String?
+  address       String?
+  contactPerson String?
+  paymentTerms  String?
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model StockMovement {
+  id            String   @id @default(cuid())
+  product       Product  @relation(fields: [productId], references: [id])
+  productId     String
+  type          StockMovementType
+  quantity      Int
+  previousStock Int
+  newStock      Int
+  reason        String?
+  referenceId   String?
+
+  createdAt     DateTime @default(now())
+}
+
+model Expense {
+  id        String   @id @default(cuid())
+  category  String
+  description String
+  amount    Float
+  date      DateTime @default(now())
+  cashier   User     @relation(fields: [cashierId], references: [id])
+  cashierId String
+  receipt   String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model DailyReport {
+  id                String @id @default(cuid())
+  date              DateTime @unique
+  totalSales        Float
+  totalOrders       Int
+  totalCustomers    Int
+  totalTax          Float
+  totalDiscount     Float
+  netProfit         Float
+  topProducts       Json    @default("[]")
+  paymentBreakdown  Json    @default("{}")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
